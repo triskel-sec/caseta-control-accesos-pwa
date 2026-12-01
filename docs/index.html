@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0F172A">
+  <link rel="manifest" href="./manifest.json">
+  <title>Caseta — Control Digital de Accesos</title>
+  <style>
+    :root { --bg:#F1F5F9; --surface:#FFFFFF; --border:#CBD5E1; --text:#0F172A; --muted:#475569; --navy:#0F172A; --amber:#D97706; --green:#15803D; --red:#DC2626; }
+    * { box-sizing:border-box; }
+    html, body { margin:0; padding:0; width:100%; overflow-x:hidden; background:var(--bg); color:var(--text); font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+    .topbar { background:var(--navy); color:#fff; padding:14px 16px; position:sticky; top:0; z-index:20; }
+    .wrap { max-width:1080px; margin:0 auto; }
+    .top-row { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; margin:16px 0; }
+    .stat { background:#fff; border:1.5px solid var(--border); border-radius:14px; padding:14px; }
+    .stat-lbl { font-size:13px; font-weight:700; color:var(--muted); }
+    .stat-val { font-size:28px; font-weight:900; margin-top:2px; }
+    .layout { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.35fr); gap:16px; }
+    @media (max-width:860px) { .layout { grid-template-columns:minmax(0, 1fr); } }
+    .card { background:#fff; border:1.5px solid var(--border); border-radius:16px; padding:18px; margin-bottom:16px; }
+    .fg { margin-bottom:12px; }
+    .fg label { display:block; font-size:13px; font-weight:800; color:var(--muted); margin-bottom:4px; }
+    .input, .select { width:100%; padding:12px 14px; font-size:16px; border:1.5px solid var(--border); border-radius:11px; outline:none; }
+    .input:focus, .select:focus { border-color:var(--navy); }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    @media (max-width:520px) { .grid2 { grid-template-columns:1fr; } }
+    .btn { border:none; border-radius:12px; padding:13px 18px; font-size:15px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; }
+    .btn-navy { background:var(--navy); color:#fff; width:100%; }
+    .btn-green { background:var(--green); color:#fff; }
+    .btn-wa { background:#16A34A; color:#fff; }
+    .btn-soft { background:#E2E8F0; color:var(--text); }
+    .btn-sm { padding:9px 12px; font-size:13.5px; }
+    .person-card { border:1.5px solid var(--border); border-left:6px solid var(--amber); border-radius:14px; padding:14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+    .person-card.overtime { border-left-color:var(--red); background:#FEF2F2; }
+    .badge { display:inline-block; padding:3px 9px; border-radius:999px; font-size:12px; font-weight:800; background:#E2E8F0; color:#334155; }
+    .b-in { background:#FEF3C7; color:#92400E; }
+    .b-out { background:#DCFCE7; color:#166534; }
+    .b-warn { background:#FEE2E2; color:#B91C1C; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap top-row">
+      <div>
+        <div style="font-size:20px; font-weight:900;">🚧 Caseta — Control de Accesos</div>
+        <div style="font-size:12.5px; opacity:0.85;">Parque Industrial • Offline-First + Google Sheets + Aviso WhatsApp</div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-soft btn-sm" onclick="exportarCsv()">📥 Exportar Excel (CSV)</button>
+        <button class="btn btn-soft btn-sm" onclick="configurarSheets()">☁️ Conectar Sheets</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" style="padding:0 14px 40px;">
+    <div class="stats">
+      <div class="stat"><div class="stat-lbl">🟡 En planta ahorita</div><div class="stat-val" style="color:var(--amber);" id="stDentro">0</div></div>
+      <div class="stat"><div class="stat-lbl">📋 Entradas hoy</div><div class="stat-val" id="stHoy">0</div></div>
+      <div class="stat"><div class="stat-lbl">✅ Salidas registradas</div><div class="stat-val" style="color:var(--green);" id="stSalidas">0</div></div>
+    </div>
+
+    <div class="layout">
+      <div class="card">
+        <h2 style="margin:0 0 14px; font-size:19px;">➕ Registrar Entrada</h2>
+        <div class="grid2">
+          <div class="fg">
+            <label>Tipo de acceso</label>
+            <select id="fTipo" class="select">
+              <option>Visitante</option>
+              <option>Proveedor</option>
+              <option>Transportista</option>
+              <option>Contratista</option>
+            </select>
+          </div>
+          <div class="fg">
+            <label># Gafete asignado</label>
+            <input id="fGafete" class="input" placeholder="Ej. V-04">
+          </div>
+        </div>
+        <div class="fg"><label>Nombre completo *</label><input id="fNombre" class="input" placeholder="Ej. Roberto Sánchez"></div>
+        <div class="grid2">
+          <div class="fg"><label>Empresa *</label><input id="fEmpresa" class="input" placeholder="Ej. Transportes Express"></div>
+          <div class="fg"><label>Placas / Vehículo</label><input id="fPlacas" class="input" placeholder="Ej. ABC-123-D (Camioneta)"></div>
+        </div>
+        <div class="grid2">
+          <div class="fg"><label>¿A quién visita? (Anfitrión) *</label><input id="fAnfitrion" class="input" placeholder="Ej. Ing. Laura Gómez"></div>
+          <div class="fg"><label>WhatsApp anfitrión (opcional)</label><input id="fTelAnfitrion" class="input" placeholder="10 dígitos"></div>
+        </div>
+        <div class="fg"><label>Motivo / Carga</label><input id="fMotivo" class="input" placeholder="Ej. Entrega de refacciones en Almacén 2"></div>
+        <button class="btn btn-navy" onclick="registrarEntrada()">✅ REGISTRAR ENTRADA</button>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2 style="margin:0 0 12px; font-size:19px;">🟡 Personas en Planta Ahorita</h2>
+          <div id="listaDentro"></div>
+        </div>
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <h2 style="margin:0; font-size:18px;">📜 Bitácora Reciente</h2>
+            <input id="fBuscar" class="input" style="max-width:240px; padding:8px 12px; font-size:14px;" placeholder="Buscar nombre, placas..." oninput="render()">
+          </div>
+          <div id="listaBitacora"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+    const KEY = 'caseta_accesos_v1';
+    const API_KEY = 'caseta_api_url_v1';
+
+    let registros = [];
+    function init() {
+      try { registros = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { registros = null; }
+      if (!Array.isArray(registros)) {
+        const now = Date.now();
+        registros = [
+          { id: 'ACC-101', ts: now - 5400000, fecha: hoy(), horaEntrada: horaDe(now - 5400000), horaSalida: '', estatus: 'EN_PLANTA', tipo: 'Transportista', nombre: 'Miguel Ángel Torres', empresa: 'Fletes del Bajío', placas: 'GTO-482-C', anfitrion: 'Almacén / Mario Ruiz', telAnfitrion: '8112345678', gafete: 'T-02', motivo: 'Descarga de materia prima Andén 3' },
+          { id: 'ACC-102', ts: now - 16000000, fecha: hoy(), horaEntrada: horaDe(now - 16000000), horaSalida: '', estatus: 'EN_PLANTA', tipo: 'Contratista', nombre: 'Ing. Diego Morales', empresa: 'Climas Industriales MX', placas: 'NLE-901-A', anfitrion: 'Mantenimiento', telAnfitrion: '', gafete: 'C-07', motivo: 'Mantenimiento a chiller Nave 2' },
+          { id: 'ACC-100', ts: now - 10800000, fecha: hoy(), horaEntrada: horaDe(now - 10800000), horaSalida: horaDe(now - 7200000), estatus: 'SALIO', tipo: 'Proveedor', nombre: 'Paola Mendoza', empresa: 'Suministros Industriales', placas: 'Peatonal', anfitrion: 'Compras', telAnfitrion: '', gafete: 'P-01', motivo: 'Entrega de cotización' }
+        ];
+        guardar();
+      }
+      render();
+    }
+
+    function guardar() { localStorage.setItem(KEY, JSON.stringify(registros)); }
+    function hoy() { return new Date().toISOString().substring(0, 10); }
+    function horaDe(ms) { return new Date(ms).toTimeString().substring(0, 5); }
+
+    function registrarEntrada() {
+      const nombre = document.getElementById('fNombre').value.trim();
+      const empresa = document.getElementById('fEmpresa').value.trim();
+      const anfitrion = document.getElementById('fAnfitrion').value.trim();
+      if (!nombre || !empresa || !anfitrion) { alert('Completa Nombre, Empresa y Anfitrión.'); return; }
+
+      const reg = {
+        id: 'ACC-' + Date.now(),
+        ts: Date.now(),
+        fecha: hoy(),
+        horaEntrada: horaDe(Date.now()),
+        horaSalida: '',
+        estatus: 'EN_PLANTA',
+        tipo: document.getElementById('fTipo').value,
+        gafete: document.getElementById('fGafete').value.trim() || 'S/N',
+        nombre: nombre,
+        empresa: empresa,
+        placas: document.getElementById('fPlacas').value.trim() || 'Peatonal',
+        anfitrion: anfitrion,
+        telAnfitrion: document.getElementById('fTelAnfitrion').value.replace(/\D/g, ''),
+        motivo: document.getElementById('fMotivo').value.trim()
+      };
+      registros.unshift(reg);
+      guardar();
+      syncApi('registrarEntrada', reg);
+
+      ['fGafete','fNombre','fEmpresa','fPlacas','fAnfitrion','fTelAnfitrion','fMotivo'].forEach(id => document.getElementById(id).value = '');
+      render();
+    }
+
+    function registrarSalida(id) {
+      const r = registros.find(x => x.id === id);
+      if (!r) return;
+      if (!confirm('¿Confirmar salida de ' + r.nombre + ' y devolución del gafete ' + r.gafete + '?')) return;
+      r.estatus = 'SALIO';
+      r.horaSalida = horaDe(Date.now());
+      guardar();
+      syncApi('registrarSalida', { id: r.id, horaSalida: r.horaSalida });
+      render();
+    }
+
+    function syncApi(action, payload) {
+      const url = localStorage.getItem(API_KEY) || '';
+      if (!url || !navigator.onLine) return;
+      fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, payload }) }).catch(() => {});
+    }
+
+    function configurarSheets() {
+      const actual = localStorage.getItem(API_KEY) || '';
+      const nueva = prompt('Pega la URL /exec de tu Google Apps Script (déjalo vacío para modo local):', actual);
+      if (nueva === null) return;
+      localStorage.setItem(API_KEY, nueva.trim());
+      alert(nueva.trim() ? '✅ Conectado a Google Sheets.' : 'Modo local activado.');
+    }
+
+    function exportarCsv() {
+      const cols = ['ID','Fecha','Entrada','Salida','Estatus','Tipo','Nombre','Empresa','Placas','Anfitrion','Gafete','Motivo'];
+      const rows = [cols.join(',')].concat(registros.map(r => [r.id,r.fecha,r.horaEntrada,r.horaSalida,r.estatus,r.tipo,r.nombre,r.empresa,r.placas,r.anfitrion,r.gafete,r.motivo].map(v => '"' + String(v || '').replace(/"/g, '""') + '"').join(',')));
+      const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'bitacora-caseta-' + hoy() + '.csv';
+      a.click();
+    }
+
+    function render() {
+      const dentro = registros.filter(r => r.estatus === 'EN_PLANTA');
+      const deHoy = registros.filter(r => r.fecha === hoy());
+      const salidasHoy = deHoy.filter(r => r.estatus === 'SALIO');
+
+      document.getElementById('stDentro').textContent = dentro.length;
+      document.getElementById('stHoy').textContent = deHoy.length;
+      document.getElementById('stSalidas').textContent = salidasHoy.length;
+
+      const contDentro = document.getElementById('listaDentro');
+      if (!dentro.length) {
+        contDentro.innerHTML = '<div style="text-align:center; padding:18px; color:var(--muted);">No hay visitantes ni proveedores dentro en este momento.</div>';
+      } else {
+        contDentro.innerHTML = dentro.map(r => {
+          const mins = Math.max(1, Math.floor((Date.now() - r.ts) / 60000));
+          const hrs = Math.floor(mins / 60);
+          const rem = mins % 60;
+          const tiempoTxt = hrs > 0 ? (hrs + 'h ' + rem + 'm') : (rem + 'm');
+          const overtime = mins >= 240;
+          const waMsg = encodeURIComponent('🚧 Aviso de Caseta: Llegó ' + r.nombre + ' (' + r.empresa + ') para ver a ' + r.anfitrion + '. Gafete: ' + r.gafete + '. Motivo: ' + (r.motivo || 'Visita'));
+          const waBtn = r.telAnfitrion.length >= 10
+            ? '<a class="btn btn-wa btn-sm" href="https://wa.me/52' + r.telAnfitrion + '?text=' + waMsg + '" target="_blank">📲 Avisar</a>'
+            : '';
+          return (
+            '<div class="person-card' + (overtime ? ' overtime' : '') + '">' +
+              '<div>' +
+                '<div style="font-size:17px; font-weight:900;">' + esc(r.nombre) + ' <span class="badge">' + esc(r.tipo) + '</span> <span class="badge b-in">Gafete ' + esc(r.gafete) + '</span>' + (overtime ? ' <span class="badge b-warn">⚠️ +4h dentro</span>' : '') + '</div>' +
+                '<div style="font-size:14px; color:var(--muted); margin-top:3px;">🏢 ' + esc(r.empresa) + ' • 🚗 ' + esc(r.placas) + ' • 👤 Visita a: <b>' + esc(r.anfitrion) + '</b></div>' +
+                '<div style="font-size:13px; color:var(--muted); margin-top:2px;">🕒 Entró ' + esc(r.horaEntrada) + ' (lleva ' + tiempoTxt + ')' + (r.motivo ? ' • ' + esc(r.motivo) : '') + '</div>' +
+              '</div>' +
+              '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                waBtn +
+                '<button class="btn btn-green btn-sm" onclick="registrarSalida(\'' + r.id + '\')">🚪 Registrar Salida</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      const q = (document.getElementById('fBuscar').value || '').toLowerCase().trim();
+      const filtrados = registros.filter(r => !q || (r.nombre + ' ' + r.empresa + ' ' + r.placas + ' ' + r.anfitrion + ' ' + r.gafete).toLowerCase().includes(q));
+      document.getElementById('listaBitacora').innerHTML = filtrados.slice(0, 20).map(r => (
+        '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid #E2E8F0; flex-wrap:wrap;">' +
+          '<div><b>' + esc(r.nombre) + '</b> <span style="color:var(--muted); font-size:13.5px;">(' + esc(r.empresa) + ' • ' + esc(r.placas) + ')</span><div style="font-size:12.5px; color:var(--muted);">' + esc(r.fecha) + ' • Entrada: ' + esc(r.horaEntrada) + (r.horaSalida ? ' • Salida: ' + esc(r.horaSalida) : '') + ' • Gafete ' + esc(r.gafete) + '</div></div>' +
+          '<span class="badge ' + (r.estatus === 'SALIO' ? 'b-out' : 'b-in') + '">' + (r.estatus === 'SALIO' ? 'Salió' : 'En planta') + '</span>' +
+        '</div>'
+      )).join('');
+    }
+
+    function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "Caseta — Control de Accesos Industrial",
+  "short_name": "Caseta POS",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F1F5F9",
+  "theme_color": "#0F172A",
+  "lang": "es-MX"
+}
